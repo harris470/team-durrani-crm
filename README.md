@@ -1,36 +1,47 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Team Durrani CRM
 
-## Getting Started
+Commercial real estate CRM for Team Durrani (Toronto GTA).
 
-First, run the development server:
+## What Phase 1 includes
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- Google sign-in, limited to the team's email domain. Each agent gets a profile automatically.
+- Clients with commercial criteria: property type, lease or buy, size range, budget, areas, requirements.
+- **Private by default.** An agent only sees clients they own, plus clients shared with them.
+- **Lead sharing with ownership kept.** The owner shares at *View* or *Collaborate* level and can stop sharing at any time. Ownership can never be changed (enforced in the database).
+- **2-day red flag.** Active clients with no logged engagement for 48 hours are shown in red at the top. Logging a call, email, text, meeting or showing clears it. Private notes don't count.
+- Activity timeline, with each entry credited to the agent who logged it.
+- Properties (manual, MLS, teamdurrani.com, off-market) and automatic matching to client criteria.
+- CASL consent recorded per client.
+
+All privacy rules live in Postgres row-level security (`supabase/migrations/0001_core.sql`), so they hold even if the UI has a bug.
+
+## Stack
+
+Next.js 15 (App Router) · Supabase (Postgres, Auth, RLS) · Tailwind CSS 4 · Vercel hosting.
+
+## Setup
+
+1. Create a Supabase project (Canada Central region recommended for client data).
+2. Run `supabase/migrations/0001_core.sql` in the SQL editor (or `supabase db push`).
+3. In Supabase, Authentication > Providers > Google: enable it with a Google Cloud OAuth client.
+   Use an **Internal** OAuth consent screen in the team's Google Workspace so only team accounts can sign in.
+4. Copy `.env.example` to `.env.local` and fill in the values.
+5. `npm install && npm run dev`, then open http://localhost:3000.
+
+## Testing the privacy rules
+
+`supabase/tests/rls_test.sql` checks the sharing and red-flag rules against a plain Postgres 16
+(with `supabase/tests/local_auth_shim.sql` standing in for Supabase Auth):
+
+```
+psql -f supabase/tests/local_auth_shim.sql -f supabase/migrations/0001_core.sql -f supabase/tests/rls_test.sql
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Expected: the agent who isn't shared sees 0 clients, a view-only teammate can't log activity or re-share,
+nobody can change ownership, and logging a call clears the red flag.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Roadmap
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Phase 2: Gmail send and reply sync, Twilio two-way texting and click-to-call, AI drafts, morning red-flag digest, approve-then-send property emails.
+- Phase 3: teamdurrani.com listing sync, off-market finder, Toronto zoning lookup (By-law 569-2013) then other GTA cities, MLS feed once the brokerage approves.
+- Phase 4: AI client reports and business plans, team dashboards.

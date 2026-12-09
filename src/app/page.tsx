@@ -1,103 +1,88 @@
-import Image from "next/image";
+import Link from "next/link";
+import Shell from "@/components/Shell";
+import { requireUser } from "@/lib/supabase/server";
+import { ago, sf } from "@/lib/format";
+import { label, type ClientRow } from "@/lib/types";
 
-export default function Home() {
+const FILTERS = [
+  ["all", "All"],
+  ["mine", "My clients"],
+  ["shared", "Shared with me"],
+  ["red", "Red flags"],
+] as const;
+
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ f?: string; q?: string }> }) {
+  const { f = "all", q = "" } = await searchParams;
+  const { sb, user } = await requireUser();
+  const [{ data: me }, { data }] = await Promise.all([
+    sb.from("profiles").select("full_name").eq("id", user.id).single(),
+    sb.from("my_clients").select("*").order("is_flagged", { ascending: false }).order("last_engaged_at", { ascending: true }),
+  ]);
+  const all = (data ?? []) as ClientRow[];
+
+  let rows = all;
+  if (f === "mine") rows = rows.filter((c) => c.is_mine);
+  if (f === "shared") rows = rows.filter((c) => !c.is_mine);
+  if (f === "red") rows = rows.filter((c) => c.is_flagged);
+  if (q) {
+    const needle = q.toLowerCase();
+    rows = rows.filter((c) =>
+      [c.name, c.company, c.requirements, c.property_type, ...c.areas].join(" ").toLowerCase().includes(needle),
+    );
+  }
+
+  const figures = [
+    { value: all.filter((c) => c.status === "active").length, label: "Active clients" },
+    { value: all.filter((c) => c.is_flagged).length, label: "Need contact today", alert: true },
+    { value: all.filter((c) => !c.is_mine).length, label: "Shared with me" },
+    { value: all.filter((c) => c.is_mine && c.share_count > 0).length, label: "I'm sharing" },
+  ];
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+    <Shell name={me?.full_name ?? user.email ?? ""} active="/" figures={figures}>
+      <form className="flex flex-wrap gap-2 mb-3" action="/">
+        <input type="hidden" name="f" value={f} />
+        <input name="q" defaultValue={q} placeholder="Search name, company, criteria, area" className="field flex-[1_1_240px] bg-card" aria-label="Search clients" />
+        {FILTERS.map(([k, l]) => (
+          <Link key={k} href={`/?f=${k}${q ? `&q=${encodeURIComponent(q)}` : ""}`} className={`btn ${f === k ? "btn-pri" : ""}`}>
+            {l}
+          </Link>
+        ))}
+        <Link href="/clients/new" className="btn btn-pri">+ New client</Link>
+      </form>
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+      <div className="bg-card border border-line rounded-2xl overflow-hidden">
+        {rows.length === 0 && <p className="p-5 text-mute">No clients here yet. Add your first client to get started.</p>}
+        {rows.map((c) => (
+          <Link
+            key={c.id}
+            href={`/clients/${c.id}`}
+            className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-4 py-3.5 border-b border-line last:border-0 hover:bg-sky/10 ${
+              c.is_flagged ? "bg-redbg shadow-[inset_4px_0_0_var(--red)]" : ""
+            }`}
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+            <div>
+              <div className="font-semibold">
+                {c.name} {c.company && <span className="text-sm text-mute font-normal">· {c.company}</span>}
+              </div>
+              <div className="text-sm text-mute">
+                {[label(c.deal_type), label(c.property_type), c.min_sf || c.max_sf ? `${sf(c.min_sf)}–${sf(c.max_sf)}` : "", c.areas.join(", ")]
+                  .filter((s) => s && s !== "—")
+                  .join(" · ") || c.requirements}
+              </div>
+              <div className="mt-1">
+                {c.is_flagged && <span className="tag !bg-red text-white">No contact 2+ days</span>}
+                <span className="tag">{label(c.status)}</span>
+                {!c.is_mine && <span className="tag !bg-amber-200/60">Owned by {c.owner_name}</span>}
+                {c.is_mine && c.share_count > 0 && <span className="tag">Shared with {c.share_count}</span>}
+              </div>
+            </div>
+            <div className={`text-right text-sm whitespace-nowrap ${c.is_flagged ? "text-red font-semibold" : ""}`}>
+              {ago(c.last_engaged_at)}
+            </div>
+          </Link>
+        ))}
+      </div>
+    </Shell>
   );
 }

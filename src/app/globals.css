@@ -1,26 +1,77 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --bg: #f4f8fb;
+  --card: #ffffff;
+  --ink: #10223a;
+  --mute: #5a6b80;
+  --line: #dde6ee;
+  --sky: #4fb3e8;
+  --deep: #10223a;
+  --red: #d7263d;
+  --redbg: #fdecee;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --bg: #0b1726;
+    --card: #12233a;
+    --ink: #e8f1f8;
+    --mute: #9bb0c6;
+    --line: #22364f;
+    --deep: #0f2a44;
+    --redbg: #3a1620;
   }
 }
 
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-line: var(--line);
+  --color-sky: var(--sky);
+  --color-deep: var(--deep);
+  --color-red: var(--red);
+  --color-redbg: var(--redbg);
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-outfit), var(--font-inter), sans-serif;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+h1, h2, h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center min-h-11 px-4 rounded-xl border border-line bg-card font-medium cursor-pointer;
+  }
+  .btn-pri {
+    @apply bg-deep text-white border-deep;
+  }
+  .field {
+    @apply w-full min-h-11 rounded-xl border border-line bg-bg px-3 py-2 text-base;
+  }
+  .lbl {
+    @apply block text-sm text-mute mt-3 mb-1;
+  }
+  .panel {
+    @apply bg-card border border-line rounded-2xl p-5;
+  }
+  .tag {
+    @apply inline-block text-xs px-2 py-0.5 rounded-full bg-sky/20 mr-1 whitespace-nowrap;
+  }
+}
+
+:focus-visible {
+  outline: 3px solid var(--sky);
+  outline-offset: 2px;
 }
