@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Shell from "@/components/Shell";
 import ClientForm from "@/components/ClientForm";
-import { logActivity, markPropertySent, shareClient, unshareClient, updateClient } from "@/app/actions";
+import { logActivity, markPropertySent, sendClientEmail, shareClient, unshareClient, updateClient } from "@/app/actions";
 import { requireUser } from "@/lib/supabase/server";
 import { ago, dateTime, money, sf } from "@/lib/format";
 import { ACTIVITY_KINDS, label, type Activity, type ClientRow, type Property } from "@/lib/types";
@@ -12,7 +12,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const { data: c } = await sb.from("my_clients").select("*").eq("id", id).maybeSingle<ClientRow>();
   if (!c) notFound();
 
-  const [{ data: me }, { data: acts }, { data: matches }, { data: shares }, { data: team }] = await Promise.all([
+  const [{ data: me }, { data: acts }, { data: matches }, { data: shares }, { data: team }, { data: gmail }] = await Promise.all([
     sb.from("profiles").select("full_name").eq("id", user.id).single(),
     sb.from("activities").select("id,kind,direction,subject,body,occurred_at,agent:profiles(full_name)").eq("client_id", id).order("occurred_at", { ascending: false }).limit(100),
     sb.rpc("matching_properties", { cid: id }),
@@ -20,7 +20,9 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
       ? sb.from("client_shares").select("agent_id,access,agent:profiles!client_shares_agent_id_fkey(full_name)").eq("client_id", id)
       : Promise.resolve({ data: [] as never[] }),
     c.is_mine ? sb.from("profiles").select("id,full_name").neq("id", user.id).order("full_name") : Promise.resolve({ data: [] as never[] }),
+    sb.rpc("my_gmail_status"),
   ]);
+  const gmailConnected = Array.isArray(gmail) && gmail.length > 0;
   const activities = (acts ?? []) as unknown as Activity[];
   const props = (matches ?? []) as Property[];
   const shareRows = (shares ?? []) as unknown as { agent_id: string; access: string; agent: { full_name: string } }[];
@@ -109,6 +111,28 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         </section>
 
         <div className="grid gap-4">
+          {canEdit && c.email && (
+            <section className="panel">
+              <h2 className="text-lg">Email {c.name.split(" ")[0]}</h2>
+              {gmailConnected ? (
+                <form action={sendClientEmail.bind(null, id)}>
+                  <p className="text-sm text-mute mt-1">Sends from your Gmail to {c.email} and logs it here.</p>
+                  {!c.casl_consent && (
+                    <p className="text-sm text-red mt-2">No CASL consent recorded. Only send one-to-one messages about their search, not marketing.</p>
+                  )}
+                  <label className="lbl" htmlFor="subject">Subject</label>
+                  <input id="subject" name="subject" required className="field" defaultValue={c.company ? `Options for ${c.company}` : ""} />
+                  <label className="lbl" htmlFor="ebody">Message</label>
+                  <textarea id="ebody" name="body" required rows={7} className="field" defaultValue={`Hi ${c.name.split(" ")[0]},\n\n\n\nBest,\n${me?.full_name ?? ""}\nTeam Durrani`} />
+                  <button className="btn btn-pri mt-3">Send email</button>
+                </form>
+              ) : (
+                <p className="text-sm mt-2">
+                  <a className="underline" href="/settings">Connect your Gmail</a> to email clients from here.
+                </p>
+              )}
+            </section>
+          )}
           {c.is_mine && (
             <section className="panel">
               <h2 className="text-lg">Sharing</h2>

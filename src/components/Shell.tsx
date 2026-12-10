@@ -4,6 +4,7 @@ import { signOut } from "@/app/actions";
 const tabs = [
   { href: "/", label: "Clients" },
   { href: "/properties", label: "Properties" },
+  { href: "/settings", label: "Settings" },
 ];
 
 export default function Shell({

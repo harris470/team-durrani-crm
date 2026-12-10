@@ -133,6 +133,39 @@ export async function markPropertySent(clientId: string, propertyId: string, add
   revalidatePath(`/clients/${clientId}`);
 }
 
+export async function sendClientEmail(clientId: string, f: FormData) {
+  const { sb, user } = await requireUser();
+  const { sendGmail } = await import("@/lib/gmail");
+  const { data: c } = await sb.from("clients").select("email").eq("id", clientId).single();
+  const { data: me } = await sb.from("profiles").select("full_name,email").eq("id", user.id).single();
+  if (!c?.email) throw new Error("This client has no email address.");
+  const subject = str(f, "subject") ?? "(no subject)";
+  const body = str(f, "body") ?? "";
+  const sent = await sendGmail(user.id, { from: me?.email ?? user.email!, fromName: me?.full_name, to: c.email, subject, body });
+  const { error } = await sb.from("activities").insert({
+    client_id: clientId,
+    agent_id: user.id,
+    kind: "email",
+    direction: "outbound",
+    subject,
+    body: body.slice(0, 2000),
+    external_id: sent.id,
+    thread_id: sent.threadId,
+    to_address: c.email,
+  });
+  if (error) throw new Error(error.message);
+  revalidatePath(`/clients/${clientId}`);
+  revalidatePath("/");
+}
+
+export async function syncMyMail() {
+  const { user } = await requireUser();
+  const { syncAgentMail } = await import("@/lib/gmail");
+  const { logged } = await syncAgentMail(user.id);
+  revalidatePath("/");
+  redirect(`/settings?synced=${logged}`);
+}
+
 export async function signOut() {
   const sb = await supabaseServer();
   await sb.auth.signOut();

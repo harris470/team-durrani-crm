@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { after } from "next/server";
 import Shell from "@/components/Shell";
 import { requireUser } from "@/lib/supabase/server";
 import { ago, sf } from "@/lib/format";
@@ -19,6 +20,16 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     sb.from("my_clients").select("*").order("is_flagged", { ascending: false }).order("last_engaged_at", { ascending: true }),
   ]);
   const all = (data ?? []) as ClientRow[];
+
+  // Pick up new client emails in the background when Gmail hasn't synced in 10 minutes.
+  const { data: gmail } = await sb.rpc("my_gmail_status");
+  const g = Array.isArray(gmail) ? (gmail[0] as { last_synced_at: string | null } | undefined) : undefined;
+  if (g && (!g.last_synced_at || Date.now() - new Date(g.last_synced_at).getTime() > 10 * 60_000)) {
+    after(async () => {
+      const { syncAgentMail } = await import("@/lib/gmail");
+      await syncAgentMail(user.id).catch(() => {});
+    });
+  }
 
   let rows = all;
   if (f === "mine") rows = rows.filter((c) => c.is_mine);
