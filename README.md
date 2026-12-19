@@ -15,6 +15,15 @@ Commercial real estate CRM for Team Durrani (Toronto GTA).
 
 All privacy rules live in Postgres row-level security (`supabase/migrations/0001_core.sql`), so they hold even if the UI has a bug.
 
+## AI assistant
+
+- **AI assistant tab** and an **Ask AI** panel on every client page, powered by Claude (`claude-opus-5-5`) through the Anthropic API.
+- Summaries and next steps, follow-up drafts, reports, business plans, and zoning/by-law answers with web sources.
+- **Same privacy as the rest of the CRM.** Its lookups run with the signed-in agent's own Supabase session, so row-level security limits it to that agent's clients and the ones shared with them.
+- **Read-only.** It drafts; the agent reviews and sends. It cannot send email or change records.
+- Conversations are kept only in the browser tab (sessionStorage), not in the database.
+- Setup: add `ANTHROPIC_API_KEY` to Vercel (type Secret, not `NEXT_PUBLIC_`) and redeploy. Code: `src/app/api/assistant/route.ts`, `src/lib/assistant/tools.ts`, `src/components/Assistant.tsx`.
+
 ## Stack
 
 Next.js 15 (App Router) · Supabase (Postgres, Auth, RLS) · Tailwind CSS 4 · Vercel hosting.

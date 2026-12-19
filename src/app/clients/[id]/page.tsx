@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Shell from "@/components/Shell";
 import ClientForm from "@/components/ClientForm";
+import Assistant from "@/components/Assistant";
 import { logActivity, markPropertySent, sendClientEmail, shareClient, unshareClient, updateClient } from "@/app/actions";
 import { requireUser } from "@/lib/supabase/server";
 import { ago, dateTime, money, sf } from "@/lib/format";
@@ -111,6 +112,11 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         </section>
 
         <div className="grid gap-4">
+          <section className="panel">
+            <h2 className="text-lg">Ask AI about {c.name.split(" ")[0]}</h2>
+            <p className="text-sm text-mute mt-1 mb-3">Summaries, next steps and drafts based on this client&apos;s file. Nothing is sent for you.</p>
+            <Assistant clientId={id} compact />
+          </section>
           {canEdit && c.email && (
             <section className="panel">
               <h2 className="text-lg">Email {c.name.split(" ")[0]}</h2>
