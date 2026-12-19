@@ -75,3 +75,13 @@ h1, h2, h3 {
   outline: 3px solid var(--sky);
   outline-offset: 2px;
 }
+
+/* AI assistant replies (Markdown) */
+.ai-md > * + * { margin-top: 0.6em; }
+.ai-md h1, .ai-md h2, .ai-md h3 { font-size: 1.05rem; margin-top: 1em; }
+.ai-md ul { list-style: disc; padding-left: 1.3em; }
+.ai-md ol { list-style: decimal; padding-left: 1.3em; }
+.ai-md a { text-decoration: underline; }
+.ai-md table { border-collapse: collapse; width: 100%; font-size: 0.9em; display: block; overflow-x: auto; }
+.ai-md th, .ai-md td { border: 1px solid var(--line); padding: 0.35em 0.6em; text-align: left; }
+.ai-md code { font-size: 0.9em; }
